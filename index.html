@@ -26,6 +26,7 @@
             --gray: #64748b;
             --holiday-color: #dc2626;
             --today-color: #ef4444;
+            --duty-color: #8b5cf6;
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Noto Sans KR', sans-serif; }
@@ -136,10 +137,12 @@
         .badge-dinner { background-color: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }    
         .badge-urgent { border: 1px dashed #ef4444 !important; } 
         .badge-absent { background-color: #fee2e2 !important; color: #991b1b !important; border: 1px dashed #ef4444 !important; }
+        .badge-duty { background-color: #f3e8ff !important; color: #7c3aed !important; border: 1px solid #c4b5fd !important; font-weight: 900 !important; }
 
         .day-box .dot-container { display: flex; justify-content: center; gap: 2px; margin-top: auto; padding-top: 3px; width: 100%; }
         .day-box .extra-badge-dot { width: 4px; height: 4px; background: #ef4444; border-radius: 50%; }
         .day-box .absent-badge-dot { width: 4px; height: 4px; background: #b91c1c; border-radius: 50%; }
+        .day-box .duty-badge-dot { width: 4px; height: 4px; background: var(--duty-color); border-radius: 50%; }
         .day-box .memo-dot { width: 4px; height: 4px; background: var(--success); border-radius: 50%; }
         
         .section-divider { margin: 15px 0 10px 0; border-top: 2px dashed var(--border); padding-top: 10px; }
@@ -267,6 +270,7 @@
                 <div style="display:flex; align-items:center; gap:4px;"><span style="display:inline-block; width:12px; height:12px; background:#e6f4ea; border:1px solid #ceead6; border-radius:3px;"></span> 풀타임 (종일)</div>
                 <div style="display:flex; align-items:center; gap:4px;"><span style="display:inline-block; width:12px; height:12px; background:#fef3c7; border:1px solid #fde68a; border-radius:3px;"></span> 점심 (오전~오후)</div>
                 <div style="display:flex; align-items:center; gap:4px;"><span style="display:inline-block; width:12px; height:12px; background:#dbeafe; border:1px solid #bfdbfe; border-radius:3px;"></span> 저녁 (오후~마감)</div>
+                <div style="display:flex; align-items:center; gap:4px;"><span style="display:inline-block; width:12px; height:12px; background:#f3e8ff; border:1px solid #c4b5fd; border-radius:3px;"></span> 🛡️ 당직</div>
                 <div style="display:flex; align-items:center; gap:4px;"><span style="display:inline-block; width:12px; height:12px; background:#ffffff; border:1px dashed #ef4444; border-radius:3px;"></span> 추가/긴급근무</div>
                 <div style="display:flex; align-items:center; gap:4px;"><span style="display:inline-block; width:12px; height:12px; background:#fee2e2; border:1px dashed #ef4444; border-radius:3px;"></span> 결근/휴무차감</div>
             </div>
@@ -320,10 +324,15 @@
                         </select>
                     </div>
                 </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
-                    <label style="color:#8b5cf6; font-size:11px; font-weight:700;">
-                        <input type="checkbox" id="addSchedUrgent"> ⚠️ 추가근무 인정
-                    </label>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; flex-wrap:wrap; gap:6px;">
+                    <div style="display:flex; gap:10px; align-items:center;">
+                        <label style="color:#8b5cf6; font-size:11px; font-weight:700;">
+                            <input type="checkbox" id="addSchedUrgent"> ⚠️ 추가근무 인정
+                        </label>
+                        <label style="color:#7c3aed; font-size:11px; font-weight:700;">
+                            <input type="checkbox" id="addSchedNightDuty"> 🛡️ 당직 지정
+                        </label>
+                    </div>
                     <button class="btn btn-primary" style="padding:5px 10px; font-size:11px;" onclick="addStaffShiftDirect()">근무 투입 확정</button>
                 </div>
             </div>
@@ -474,13 +483,18 @@
                             <option value="2">2시간</option>
                         </select>
                     </div>
-                    <div style="display:flex; align-items:center; gap:6px;">
-                        <span style="font-size: 11px; font-weight: 700; color: var(--primary-dark);">⏰ 타임 배정:</span>
-                        <select id="fixedAssignment" style="background:white; max-width:120px;">
-                            <option value="풀타임" selected>풀타임</option>
-                            <option value="점심">점심</option>
-                            <option value="저녁">저녁</option>
-                        </select>
+                    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <span style="font-size: 11px; font-weight: 700; color: var(--primary-dark);">⏰ 타임 배정:</span>
+                            <select id="fixedAssignment" style="background:white; max-width:120px;">
+                                <option value="풀타임" selected>풀타임</option>
+                                <option value="점심">점심</option>
+                                <option value="저녁">저녁</option>
+                            </select>
+                        </div>
+                        <label style="color:#7c3aed; font-size:11px; font-weight:700;">
+                            <input type="checkbox" id="fixedNightDuty"> 🛡️ 고정 당직 지정
+                        </label>
                     </div>
                 </div>
 
@@ -1143,8 +1157,10 @@
         }
     }
 
+    // ⭐ 근무시간 편성 범위 확장 (밤·새벽 시간대 포함: 00:00 ~ 05:30 및 09:00 ~ 23:30)
     const timeOptions = ["휴무"];
-    for(let i=9; i<=22; i++) { timeOptions.push(`${String(i).padStart(2,'0')}:00`); timeOptions.push(`${String(i).padStart(2,'0')}:30`); }
+    for(let i=9; i<=23; i++) { timeOptions.push(`${String(i).padStart(2,'0')}:00`); timeOptions.push(`${String(i).padStart(2,'0')}:30`); }
+    for(let i=0; i<=8; i++) { timeOptions.push(`${String(i).padStart(2,'0')}:00`); timeOptions.push(`${String(i).padStart(2,'0')}:30`); }
 
     const holidayMap = {
         "2026-01-01": "신정", "2026-02-16": "설날연휴", "2026-02-17": "설날", "2026-02-18": "설날연휴", "2026-03-01": "삼일절", "2026-03-02": "대체공휴일", "2026-05-01": "근로자의날", "2026-05-05": "어린이날", "2026-05-24": "부처님오신날", "2026-05-25": "대체공휴일", "2026-06-03": "지방선거", "2026-06-06": "현충일", "2026-07-17": "제헌절", "2026-08-15": "광복절", "2026-08-17": "대체공휴일", "2026-09-24": "추석연휴", "2026-09-25": "추석", "2026-09-26": "추석연휴", "2026-10-03": "개천절", "2026-10-05": "대체공휴일", "2026-10-09": "한글날", "2026-12-25": "성탄절",
@@ -1617,9 +1633,9 @@
                         let existingIdx = db.staff.findIndex(s => s.name === name);
                         let staffObj = {
                             name, birth, phone: "-", position, payType, amount, overtimeHourlyPay, dailyRate, absentDeductMethod, joinDate, status, quitDate: "-", payDay: "매월 10일",
-                            bank: "", account: "", fixedDays: [], fixedStart: "10:00", fixedEnd: "21:00", fixedBreak: "1", assignment: "풀타임",
+                            bank: "", account: "", fixedDays: [], fixedStart: "10:00", fixedEnd: "21:00", fixedBreak: "1", assignment: "풀타임", fixedNightDuty: false,
                             weekly: false, weeklyCap: true, tax33: false, fourIns: false, incomeTax: false, dependents: 1, localTax: false, customDayTimes: {}, 
-                            scheduleHistory: [{ startDate: "2000-01-01", fixedDays: [], fixedStart: "10:00", fixedEnd: "21:00", fixedBreak: "1", assignment: "풀타임", customDayTimes: {}, weekly: false, weeklyCap: true, tax33: false, fourIns: false, incomeTax: false, dependents: 1, localTax: false, payType: payType, amount: amount, overtimeHourlyPay: overtimeHourlyPay, dailyRate: dailyRate, absentDeductMethod: absentDeductMethod, reportedSalary: 0, extraAllowance: 0, extraDeduction: 0 }]
+                            scheduleHistory: [{ startDate: "2000-01-01", fixedDays: [], fixedStart: "10:00", fixedEnd: "21:00", fixedBreak: "1", assignment: "풀타임", fixedNightDuty: false, customDayTimes: {}, weekly: false, weeklyCap: true, tax33: false, fourIns: false, incomeTax: false, dependents: 1, localTax: false, payType: payType, amount: amount, overtimeHourlyPay: overtimeHourlyPay, dailyRate: dailyRate, absentDeductMethod: absentDeductMethod, reportedSalary: 0, extraAllowance: 0, extraDeduction: 0 }]
                         };
                         if(existingIdx > -1) { Object.assign(db.staff[existingIdx], { birth, position, payType, amount, overtimeHourlyPay, dailyRate, absentDeductMethod, joinDate, status }); } 
                         else { db.staff.push(staffObj); }
@@ -1828,6 +1844,7 @@
                 fixedEnd2: staffObj.fixedEnd2 || "휴무", 
                 fixedBreak2: staffObj.fixedBreak2 || "0", 
                 assignment: calculateAssignment(staffObj.fixedStart || "10:00", staffObj.fixedEnd || "21:00"),
+                fixedNightDuty: staffObj.fixedNightDuty || false,
                 customDayTimes: staffObj.customDayTimes || {},
                 weekly: staffObj.weekly || false,
                 weeklyCap: staffObj.weeklyCap !== false,
@@ -1859,6 +1876,7 @@
             
         let result = Object.assign({}, activeConfig);
         if(result.fixedStart && result.fixedEnd) result.assignment = calculateAssignment(result.fixedStart, result.fixedEnd);
+        if(result.fixedNightDuty === undefined) result.fixedNightDuty = staffObj.fixedNightDuty || false;
         
         if (result.weekly === undefined) result.weekly = staffObj.weekly || false;
         if (result.weeklyCap === undefined) result.weeklyCap = staffObj.weeklyCap !== false;
@@ -1902,7 +1920,7 @@
                         db.schedule[dStr][staffObj.name] = { 
                             start: cTime.start, end: cTime.end, breakTime: parseFloat(cTime.breakTime || 0), 
                             start2: cTime.start2 || "휴무", end2: cTime.end2 || "휴무", breakTime2: parseFloat(cTime.breakTime2 || 0), 
-                            urgent: false, absent: false, assignment: calculateAssignment(cTime.start, cTime.end) 
+                            urgent: false, nightDuty: config.fixedNightDuty || false, absent: false, assignment: calculateAssignment(cTime.start, cTime.end) 
                         };
                     }
                 } else {
@@ -1910,7 +1928,7 @@
                         db.schedule[dStr][staffObj.name] = { 
                             start: config.fixedStart, end: config.fixedEnd, breakTime: parseFloat(config.fixedBreak || 0), 
                             start2: config.fixedStart2 || "휴무", end2: config.fixedEnd2 || "휴무", breakTime2: parseFloat(config.fixedBreak2 || 0), 
-                            urgent: false, absent: false, assignment: config.assignment 
+                            urgent: false, nightDuty: config.fixedNightDuty || false, absent: false, assignment: config.assignment 
                         };
                     }
                 }
@@ -2033,17 +2051,22 @@
                         if(record.start && record.start !== "휴무" && record.end !== "휴무") {
                             let sh = parseInt(record.start.split(':')[0]) + (record.start.split(':')[1]==='30'? 0.5:0);
                             let eh = parseInt(record.end.split(':')[0]) + (record.end.split(':')[1]==='30'? 0.5:0);
+                            if(eh < sh) eh += 24; // 야간/새벽 시간대 계산 보정
                             if(eh > sh) aHours += Math.max(0, (eh - sh) - parseFloat(record.breakTime || 0));
                         }
                         absentTotalHours += (aHours > 0 ? aHours : 8);
                     }
 
                     if(record && record.start && record.start !== "휴무" && record.end !== "휴무" && !record.absent) {
-                        let sh = parseInt(record.start.split(':')[0]) + (record.start.split(':')[1]==='30'? 0.5:0); let eh = parseInt(record.end.split(':')[0]) + (record.end.split(':')[1]==='30'? 0.5:0);
+                        let sh = parseInt(record.start.split(':')[0]) + (record.start.split(':')[1]==='30'? 0.5:0); 
+                        let eh = parseInt(record.end.split(':')[0]) + (record.end.split(':')[1]==='30'? 0.5:0);
+                        if(eh < sh) eh += 24; // 야간/새벽 시간대 계산 보정
                         if(eh > sh) { dayNetHours += Math.max(0, (eh - sh) - parseFloat(record.breakTime || 0)); hasWorkedToday = true; }
                     }
                     if(record && record.start2 && record.start2 !== "휴무" && record.end2 !== "휴무" && !record.absent) {
-                        let sh2 = parseInt(record.start2.split(':')[0]) + (record.start2.split(':')[1]==='30'? 0.5:0); let eh2 = parseInt(record.end2.split(':')[0]) + (record.end2.split(':')[1]==='30'? 0.5:0);
+                        let sh2 = parseInt(record.start2.split(':')[0]) + (record.start2.split(':')[1]==='30'? 0.5:0); 
+                        let eh2 = parseInt(record.end2.split(':')[0]) + (record.end2.split(':')[1]==='30'? 0.5:0);
+                        if(eh2 < sh2) eh2 += 24; // 야간/새벽 시간대 계산 보정
                         if(eh2 > sh2) { dayNetHours += Math.max(0, (eh2 - sh2) - parseFloat(record.breakTime2 || 0)); hasWorkedToday = true; }
                     }
 
@@ -2213,6 +2236,7 @@
                         <div>
                             <strong style="font-size:13px;"><span style="color:var(--primary-dark)">[${s.position}]</span> ${s.name}</strong> 
                             <span style="font-size:10px; color:white; background:${s.status==='재직'?'var(--success)':'#ef4444'}; padding:1px 4px; border-radius:4px;">${s.status}</span>
+                            ${latestConf.fixedNightDuty ? `<span style="font-size:10px; color:white; background:var(--duty-color); padding:1px 4px; border-radius:4px; margin-left:2px;">🛡️고정당직</span>` : ''}
                         </div>
                         <div style="display:flex; gap:4px;">
                             <button class="btn btn-primary" style="padding:4px 8px; font-size:11px;" onclick="startEditStaff(${idx})">수정</button>
@@ -2234,7 +2258,6 @@
                 ? monthEndConfig.reportedSalary 
                 : (grossPay > 0 ? grossPay : (s.amount || 0));
 
-            // 실제 교부용과 공단 제출용 각각 따로 미리보기 & 다운로드 분리
             let pdfButtons = `
                 <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                     <div style="display:inline-flex; gap:2px; background:#eff6ff; padding:2px; border-radius:6px; border:1px solid #bfdbfe;">
@@ -2415,6 +2438,7 @@
             badgesContainer.className = 'shift-badges';
             let hasUrgent = false;
             let hasAbsent = false;
+            let hasDuty = false;
 
             if(db.schedule && db.schedule[dateStr]) {
                 Object.keys(db.schedule[dateStr]).forEach(stName => {
@@ -2435,16 +2459,23 @@
                         const assignStr = calculateAssignment(info.start, info.end); 
                         const nameBadge = document.createElement('div'); 
                         nameBadge.className = 'staff-name-badge';
-                        if(assignStr === '점심') nameBadge.classList.add('badge-lunch'); 
-                        else if(assignStr === '저녁') nameBadge.classList.add('badge-dinner'); 
-                        else nameBadge.classList.add('badge-full');
                         
-                        if (info.urgent === true) { 
-                            hasUrgent = true; 
-                            nameBadge.classList.add('badge-urgent'); 
-                            nameBadge.innerText = `⚠️ ${stName}`; 
-                        } else { 
-                            nameBadge.innerText = stName; 
+                        if (info.nightDuty === true) {
+                            hasDuty = true;
+                            nameBadge.className = 'staff-name-badge badge-duty';
+                            nameBadge.innerText = `🛡️ ${stName} (당직)`;
+                        } else {
+                            if(assignStr === '점심') nameBadge.classList.add('badge-lunch'); 
+                            else if(assignStr === '저녁') nameBadge.classList.add('badge-dinner'); 
+                            else nameBadge.classList.add('badge-full');
+                            
+                            if (info.urgent === true) { 
+                                hasUrgent = true; 
+                                nameBadge.classList.add('badge-urgent'); 
+                                nameBadge.innerText = `⚠️ ${stName}`; 
+                            } else { 
+                                nameBadge.innerText = stName; 
+                            }
                         }
                         badgesContainer.appendChild(nameBadge);
                     }
@@ -2471,6 +2502,11 @@
                 const uDot = document.createElement('span'); 
                 uDot.className = 'extra-badge-dot'; 
                 dotContainer.appendChild(uDot); 
+            }
+            if(hasDuty) {
+                const dDot = document.createElement('span');
+                dDot.className = 'duty-badge-dot';
+                dotContainer.appendChild(dDot);
             }
             if(hasAbsent) {
                 const aDot = document.createElement('span');
@@ -2523,6 +2559,9 @@
             if (res.absent) {
                 div.style.background = "#fee2e2";
                 div.style.border = "2px dashed #ef4444";
+            } else if (res.nightDuty) {
+                div.style.background = "#f3e8ff";
+                div.style.border = "2px solid #8b5cf6";
             } else if (res.urgent) {
                 div.style.background = "#f3e8ff";
                 div.style.border = "2px solid #a855f7";
@@ -2544,17 +2583,20 @@
                 let breakOptions2 = `<option value="0" ${(res.breakTime2||0)==0?'selected':''}>휴무/없음</option><option value="0.5" ${res.breakTime2==0.5?'selected':''}>30분</option><option value="1" ${res.breakTime2==1?'selected':''}>1시간</option><option value="1.5" ${res.breakTime2==1.5?'selected':''}>1.5h</option><option value="2" ${res.breakTime2==2?'selected':''}>2시간</option>`;
 
                 div.innerHTML = `
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; flex-wrap:wrap; gap:4px;">
                         <span style="font-weight:700; font-size:12px; color:var(--primary-dark);">[${(db.staff.find(s=>s.name===stName)||{}).position || '알바'} ] ${stName}</span>
-                        <div style="display:flex; gap:6px; align-items:center;">
+                        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
                             <label style="color:#dc2626; font-size:10px; font-weight:700; background:#fef2f2; padding:2px 5px; border-radius:4px; border:1px solid #fecaca; cursor:pointer;">
-                                <input type="checkbox" ${res.absent?'checked':''} onchange="setAbsent('${stName}', this.checked)"> 🛑 휴무/결근(월급차감)
+                                <input type="checkbox" ${res.absent?'checked':''} onchange="setAbsent('${stName}', this.checked)"> 🛑 휴무/결근
+                            </label>
+                            <label style="color:#7c3aed; font-size:10px; font-weight:700; background:#fae8ff; padding:2px 5px; border-radius:4px; border:1px solid #e9d5ff; cursor:pointer;">
+                                <input type="checkbox" ${res.nightDuty?'checked':''} onchange="setNightDuty('${stName}', this.checked)"> 🛡️ 당직
                             </label>
                             <label style="color:#8b5cf6; font-size:10px; font-weight:700;"><input type="checkbox" ${res.urgent?'checked':''} onchange="setUrgent('${stName}', this.checked)"> 추가근무</label>
                             <button class="btn btn-danger" style="padding:2px 6px; font-size:10px;" onclick="removeStaffShiftDirect('${stName}')">전체제외</button>
                         </div>
                     </div>
-                    ${res.absent ? `<div style="font-size:11px; color:#dc2626; font-weight:bold; padding:4px; background:#fff; border-radius:4px; margin-bottom:4px;">⚠️ 당일 휴무/결근으로 지정되었습니다. (설정된 차감 기준에 맞춰 월급에서 공제됩니다)</div>` : ''}
+                    ${res.absent ? `<div style="font-size:11px; color:#dc2626; font-weight:bold; padding:4px; background:#fff; border-radius:4px; margin-bottom:4px;">⚠️ 당일 휴무/결근으로 지정되었습니다.</div>` : ''}
                     <div class="flex-group" style="margin-bottom:2px; ${res.absent ? 'opacity:0.5;' : ''}">
                         <span style="font-size:10px; width:20px; font-weight:bold; color:var(--primary);">T1</span>
                         <select style="background:white; flex:1; padding:4px;" onchange="setWorkTime('${stName}', 'start', this.value)" ${res.absent ? 'disabled' : ''}>${startOptions}</select>
@@ -2574,7 +2616,7 @@
                 
                 div.innerHTML = `
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                        <span style="font-weight:700; font-size:12px; color:var(--primary-dark);">[${(db.staff.find(s=>s.name===stName)||{}).position || '알바'} ] ${stName} ${res.absent?'<span style="color:#dc2626; font-size:10px; margin-left:4px; font-weight:bold;">🛑 휴무/결근</span>':''}${res.urgent?'<span style="color:#8b5cf6; font-size:10px; margin-left:4px;">⚠️ 추가근무</span>':''}</span>
+                        <span style="font-weight:700; font-size:12px; color:var(--primary-dark);">[${(db.staff.find(s=>s.name===stName)||{}).position || '알바'} ] ${stName} ${res.nightDuty?'<span style="color:#7c3aed; font-size:10px; margin-left:4px; font-weight:bold;">🛡️ 당직</span>':''}${res.absent?'<span style="color:#dc2626; font-size:10px; margin-left:4px; font-weight:bold;">🛑 휴무/결근</span>':''}${res.urgent?'<span style="color:#8b5cf6; font-size:10px; margin-left:4px;">⚠️ 추가근무</span>':''}</span>
                     </div>
                     <div style="font-size:12px; color:var(--dark-gray); padding-left:2px; background:var(--light-gray); padding:6px; border-radius:6px;">
                         <div><span style="color:var(--primary); font-weight:bold; font-size:10px;">[T1]</span> ${res.absent ? '<span style="color:#dc2626; font-weight:bold;">당일 미출근(휴무)</span>' : timeStr1}</div>
@@ -2588,6 +2630,7 @@
 
     function setWorkTime(name, type, val) { if(db.schedule[selectedDate][name]) { db.schedule[selectedDate][name][type] = val; db.schedule[selectedDate][name].userCustom = true; db.schedule[selectedDate][name].assignment = calculateAssignment(db.schedule[selectedDate][name].start, db.schedule[selectedDate][name].end); saveDB(); renderCalendar(); renderScheduleInputs(); renderStaff(); } }
     function setUrgent(name, checked) { if(db.schedule[selectedDate][name]) { db.schedule[selectedDate][name].urgent = checked; db.schedule[selectedDate][name].userCustom = true; saveDB(); renderCalendar(); renderScheduleInputs(); renderStaff(); } }
+    function setNightDuty(name, checked) { if(db.schedule[selectedDate][name]) { db.schedule[selectedDate][name].nightDuty = checked; db.schedule[selectedDate][name].userCustom = true; saveDB(); renderCalendar(); renderScheduleInputs(); renderStaff(); } }
     function setAbsent(name, checked) { 
         if(db.schedule[selectedDate][name]) { 
             db.schedule[selectedDate][name].absent = checked; 
@@ -2622,7 +2665,7 @@
                     return;
                 }
                 if(info && info.start && info.start !== '휴무') {
-                    hasStaff = true; text += ` ▪️ [${(db.staff.find(s=>s.name===stName)||{}).position||'알바'}] ${stName} (${calculateAssignment(info.start, info.end)}): ${info.start}~${info.end}${info.urgent?' [추가]':''}\n`; 
+                    hasStaff = true; text += ` ▪️ [${(db.staff.find(s=>s.name===stName)||{}).position||'알바'}] ${stName} (${calculateAssignment(info.start, info.end)}): ${info.start}~${info.end}${info.nightDuty?' [🛡️당직]':''}${info.urgent?' [추가]':''}\n`; 
                 }
                 if(info && info.start2 && info.start2 !== '휴무') {
                     text += `    ↳ (더블): ${info.start2}~${info.end2}\n`;
@@ -2683,6 +2726,7 @@
         document.getElementById('historyBaseDate').value = baseDateStr;
         const currentConfig = getStaffConfigForDate(s, baseDateStr);
         
+        document.getElementById('fixedNightDuty').checked = (currentConfig.fixedNightDuty === true);
         document.getElementById('checkWeekly').checked = (currentConfig.weekly === true || currentConfig.weekly === "true");
         document.getElementById('checkWeeklyCap').checked = (currentConfig.weeklyCap !== false && currentConfig.weeklyCap !== "false"); 
         document.getElementById('checkTax33').checked = (currentConfig.tax33 === true || currentConfig.tax33 === "true"); 
@@ -2738,6 +2782,7 @@
         document.getElementById('staffName').value = ''; document.getElementById('staffBirth').value = ''; document.getElementById('staffPhone').value = '';
         document.getElementById('staffBank').value = ''; onBankChange(); document.getElementById('staffAccount').value = ''; document.getElementById('staffPayDay').value = "매월 10일";
         document.getElementById('fixedAssignment').value = "풀타임"; 
+        document.getElementById('fixedNightDuty').checked = false;
         
         document.getElementById('checkWeekly').checked = false;
         document.getElementById('checkWeeklyCap').checked = true;
@@ -2781,6 +2826,7 @@
 
         const fixedDays = getSelectedDays(); 
         const isDetail = document.getElementById('enableDetailDays').checked;
+        const fixedNightDuty = document.getElementById('fixedNightDuty').checked;
         
         let fixedStart = document.getElementById('fixedStart').value; let fixedEnd = document.getElementById('fixedEnd').value; let fixedBreak = document.getElementById('fixedBreak').value; 
         let fixedStart2 = document.getElementById('fixedStart2').value; let fixedEnd2 = document.getElementById('fixedEnd2').value; let fixedBreak2 = document.getElementById('fixedBreak2').value; 
@@ -2813,7 +2859,7 @@
         const extraDeduction = parseNumber(document.getElementById('extraDeduction').value);
 
         const newConfig = { 
-            fixedDays, fixedStart, fixedEnd, fixedBreak, fixedStart2, fixedEnd2, fixedBreak2, assignment, customDayTimes,
+            fixedDays, fixedStart, fixedEnd, fixedBreak, fixedStart2, fixedEnd2, fixedBreak2, assignment, fixedNightDuty, customDayTimes,
             weekly, weeklyCap, tax33, fourIns, incomeTax, dependents, localTax,
             payType, amount, overtimeHourlyPay, dailyRate, absentDeductMethod, reportedSalary, extraAllowance, extraDeduction
         }; 
@@ -2842,7 +2888,7 @@
                     startDate: "2000-01-01", fixedDays: oldStaff.fixedDays || [], fixedStart: oldStaff.fixedStart || "10:00", 
                     fixedEnd: oldStaff.fixedEnd || "21:00", fixedBreak: oldStaff.fixedBreak || "1", 
                     fixedStart2: oldStaff.fixedStart2 || "휴무", fixedEnd2: oldStaff.fixedEnd2 || "휴무", fixedBreak2: oldStaff.fixedBreak2 || "0", 
-                    assignment: calculateAssignment(oldStaff.fixedStart || "10:00", oldStaff.fixedEnd || "21:00"), customDayTimes: oldStaff.customDayTimes || {},
+                    assignment: calculateAssignment(oldStaff.fixedStart || "10:00", oldStaff.fixedEnd || "21:00"), fixedNightDuty: oldStaff.fixedNightDuty || false, customDayTimes: oldStaff.customDayTimes || {},
                     weekly: oldStaff.weekly || false, weeklyCap: oldStaff.weeklyCap !== false, tax33: oldStaff.tax33 || false, fourIns: oldStaff.fourIns || false,
                     incomeTax: oldStaff.incomeTax || false, dependents: oldStaff.dependents || 1, localTax: oldStaff.localTax !== false,
                     payType: oldStaff.payType, amount: oldStaff.amount, overtimeHourlyPay: oldStaff.overtimeHourlyPay || 10030, dailyRate: oldStaff.dailyRate || 100000, absentDeductMethod: oldStaff.absentDeductMethod || 'daily_fixed', reportedSalary: oldStaff.reportedSalary || 0,
@@ -2859,7 +2905,7 @@
         const staffData = { 
             name, birth, phone, position, payType, amount, overtimeHourlyPay, dailyRate, absentDeductMethod, reportedSalary, joinDate, status, quitDate, payDay, 
             bank: document.getElementById('staffBank').value.trim(), account: document.getElementById('staffAccount').value.trim(), 
-            scheduleHistory: historyArr, fixedDays, fixedStart, fixedEnd, fixedBreak, fixedStart2, fixedEnd2, fixedBreak2, assignment, customDayTimes, 
+            scheduleHistory: historyArr, fixedDays, fixedStart, fixedEnd, fixedBreak, fixedStart2, fixedEnd2, fixedBreak2, assignment, fixedNightDuty, customDayTimes, 
             weekly, weeklyCap, tax33, fourIns, incomeTax, dependents, localTax, extraAllowance, extraDeduction
         };
 
@@ -2903,20 +2949,25 @@
     function addStaffShiftDirect() {
         if(!selectedDate) return alert('근무표 달력에서 날짜를 먼저 클릭해 주세요.');
         const staffName = document.getElementById('addSchedStaffName').value; const start = document.getElementById('addSchedStart').value; const end = document.getElementById('addSchedEnd').value;
-        const breakTime = parseFloat(document.getElementById('addSchedBreak').value || 0); const urgent = document.getElementById('addSchedUrgent').checked;
+        const breakTime = parseFloat(document.getElementById('addSchedBreak').value || 0); 
+        const urgent = document.getElementById('addSchedUrgent').checked;
+        const nightDuty = document.getElementById('addSchedNightDuty').checked;
         if(!staffName) return alert('근무 추가 대상을 지정해 주세요.');
 
         if(!db.schedule[selectedDate]) db.schedule[selectedDate] = {};
         if(!db.schedule[selectedDate][staffName]) {
-            db.schedule[selectedDate][staffName] = { start, end, breakTime, start2: "휴무", end2: "휴무", breakTime2: 0, urgent, absent: false, assignment: calculateAssignment(start, end), userCustom: true };
+            db.schedule[selectedDate][staffName] = { start, end, breakTime, start2: "휴무", end2: "휴무", breakTime2: 0, urgent, nightDuty, absent: false, assignment: calculateAssignment(start, end), userCustom: true };
         } else {
             db.schedule[selectedDate][staffName].start = start;
             db.schedule[selectedDate][staffName].absent = false;
-            document.getElementById('addSchedUrgent').checked = false; saveDB(); renderCalendar(); renderScheduleInputs();
+            document.getElementById('addSchedUrgent').checked = false; 
+            document.getElementById('addSchedNightDuty').checked = false;
+            saveDB(); renderCalendar(); renderScheduleInputs();
         }
         db.schedule[selectedDate][staffName].end = end;
         db.schedule[selectedDate][staffName].breakTime = breakTime;
         db.schedule[selectedDate][staffName].urgent = urgent;
+        db.schedule[selectedDate][staffName].nightDuty = nightDuty;
         db.schedule[selectedDate][staffName].userCustom = true;
         saveDB(); renderCalendar(); renderScheduleInputs(); renderStaff();
     }
@@ -2924,11 +2975,10 @@
     function removeStaffShiftDirect(name) {
         if(!selectedDate) return;
         if(confirm(`${name} 직원의 당일 스케줄 배정을 모두 빼시겠습니까?`)) {
-            if(db.schedule[selectedDate] && db.schedule[selectedDate][name]) { delete db.schedule[selectedDate][name]; db.schedule[selectedDate][name] = { start: "휴무", end: "휴무", breakTime: 0, start2: "휴무", end2: "휴무", breakTime2: 0, urgent: false, absent: false, assignment: "풀타임", userCustom: true }; saveDB(); renderCalendar(); renderScheduleInputs(); renderStaff(); }
+            if(db.schedule[selectedDate] && db.schedule[selectedDate][name]) { delete db.schedule[selectedDate][name]; db.schedule[selectedDate][name] = { start: "휴무", end: "휴무", breakTime: 0, start2: "휴무", end2: "휴무", breakTime2: 0, urgent: false, nightDuty: false, absent: false, assignment: "풀타임", userCustom: true }; saveDB(); renderCalendar(); renderScheduleInputs(); renderStaff(); }
         }
     }
 
-    // ⭐ 핵심 수정: 공단 제출용과 실제 교부용 양식 분리 생성 & 모달 미리보기 / PDF 다운로드 완벽 처리
     function downloadPayslipPDF(idx, mode, normalH, extraH, basePay, extraPay, weekly, extraAllowance, gross, tax33, fourIns, incomeTax, localTax, extraDeduction, net, totalShifts = 0, reportedSal = 0, dedAbsent = 0, absCount = 0, unitRate = 0, deductMethodName = '', action = 'download') {
         const s = db.staff[idx]; const year = document.getElementById('yearSel').value; const month = document.getElementById('monthSel').value;
         const daysInMonth = new Date(year, month, 0).getDate();
@@ -2950,7 +3000,6 @@
         const isReportMode = (mode === 'report' || mode === 'report_only');
 
         if (isReportMode) {
-            // [공단 제출용]: 4대보험 공단 신고 보수월액(reportedSalary)을 온전한 총지급액으로 구성
             let targetSal = reportedSal > 0 ? reportedSal : (gross > 0 ? gross : (s.amount || 0));
             printGross = targetSal;
             printBase = targetSal;
@@ -2958,7 +3007,7 @@
             printWeekly = 0;
             printExtraAllowance = 0; 
             printExtraDeduction = 0;
-            printTax33 = 0; // 공단 제출용은 근로자 4대보험 체계
+            printTax33 = 0;
             
             printFourIns = Math.round(targetSal * 0.0944);
             if (monthEndConfig.incomeTax) {
@@ -3113,7 +3162,6 @@
             grossPayTbody.removeChild(existingAbsentRow);
         }
 
-        // 실제 교부용이고 월급제 결근 차감이 있을 때만 세부 차감행 추가 표시
         if (!isReportMode && s.payType === "월급" && dedAbsent > 0) {
             const absentRow = document.createElement('tr');
             absentRow.className = 'absent-deduction-row';
@@ -3192,6 +3240,7 @@
             <div style="display:flex; align-items:center; gap:6px;"><span style="display:inline-block; width:14px; height:14px; background:#e6f4ea; border:1px solid #ceead6; border-radius:3px;"></span> 풀타임 (종일)</div>
             <div style="display:flex; align-items:center; gap:6px;"><span style="display:inline-block; width:14px; height:14px; background:#fef3c7; border:1px solid #fde68a; border-radius:3px;"></span> 점심 (오전~오후)</div>
             <div style="display:flex; align-items:center; gap:6px;"><span style="display:inline-block; width:14px; height:14px; background:#dbeafe; border:1px solid #bfdbfe; border-radius:3px;"></span> 저녁 (오후~마감)</div>
+            <div style="display:flex; align-items:center; gap:6px;"><span style="display:inline-block; width:14px; height:14px; background:#f3e8ff; border:1px solid #c4b5fd; border-radius:3px;"></span> 🛡️ 당직</div>
             <div style="display:flex; align-items:center; gap:6px;"><span style="display:inline-block; width:14px; height:14px; background:#ffffff; border:2px dashed #ef4444; border-radius:3px;"></span> 추가/긴급근무</div>
             <div style="display:flex; align-items:center; gap:6px;"><span style="display:inline-block; width:14px; height:14px; background:#fee2e2; border:2px dashed #ef4444; border-radius:3px;"></span> 결근/휴무차감</div>
         `;
@@ -3434,3 +3483,4 @@
 </script>
 </body>
 </html>
+
