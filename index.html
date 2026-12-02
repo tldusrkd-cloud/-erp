@@ -330,7 +330,7 @@
                             <input type="checkbox" id="addSchedUrgent"> ⚠️ 추가근무 인정
                         </label>
                         <label style="color:#7c3aed; font-size:11px; font-weight:700;">
-                            <input type="checkbox" id="addSchedNightDuty"> 🛡️ 당직 지정
+                            <input type="checkbox" id="addSchedNightDuty" onchange="toggleAddSchedNightDuty(this.checked)"> 🛡️ 당직 지정
                         </label>
                     </div>
                     <button class="btn btn-primary" style="padding:5px 10px; font-size:11px;" onclick="addStaffShiftDirect()">근무 투입 확정</button>
@@ -583,6 +583,17 @@
                     <input type="date" id="compOpenDate" style="width: 100%; margin-top: 4px;">
                 </div>
             </div>
+            
+            <!-- ⭐ 당직 기본 운영 시간 설정 추가 -->
+            <div style="margin-top: 8px; background: #f3e8ff; padding: 10px; border-radius: 8px; border: 1px dashed #d8b4fe;">
+                <span style="font-size: 11px; font-weight: 700; color: #7c3aed; display: block; margin-bottom: 4px;">⚙️ 당직 기본 운영 시간 설정 (당직 체크 시 자동 적용될 기본 시간)</span>
+                <div style="display:flex; gap:6px; align-items:center;">
+                    <select id="defaultDutyStart" style="background:white;"></select>
+                    <span style="font-size:11px; font-weight:bold; color:#7c3aed;">~</span>
+                    <select id="defaultDutyEnd" style="background:white;"></select>
+                </div>
+            </div>
+
             <div style="margin-top: 6px; background: white; padding: 10px; border-radius: 8px; border: 1px dashed var(--border);">
                 <span style="font-size: 11px; font-weight: 700; color: var(--primary-dark); display: block; margin-bottom: 4px;">🏵️ 대표자 도장/직인 이미지 등록</span>
                 <input type="file" id="stampFileInput" accept="image/*" onchange="handleStampUpload(this)">
@@ -1157,7 +1168,6 @@
         }
     }
 
-    // ⭐ 근무시간 편성 범위 확장 (밤·새벽 시간대 포함: 00:00 ~ 05:30 및 09:00 ~ 23:30)
     const timeOptions = ["휴무"];
     for(let i=9; i<=23; i++) { timeOptions.push(`${String(i).padStart(2,'0')}:00`); timeOptions.push(`${String(i).padStart(2,'0')}:30`); }
     for(let i=0; i<=8; i++) { timeOptions.push(`${String(i).padStart(2,'0')}:00`); timeOptions.push(`${String(i).padStart(2,'0')}:30`); }
@@ -1176,7 +1186,10 @@
     if(db.expenses) delete db.expenses;
     if(db.monthlyBudgets) delete db.monthlyBudgets;
     
-    if(!db.company) db.company = { name: "까몬 포항양덕점", owner: "홍길동", regNo: "530-12-34567", openDate: "" };
+    if(!db.company) db.company = { name: "까몬 포항양덕점", owner: "홍길동", regNo: "530-12-34567", openDate: "", dutyStart: "22:00", dutyEnd: "02:00" };
+    if(!db.company.dutyStart) db.company.dutyStart = "22:00";
+    if(!db.company.dutyEnd) db.company.dutyEnd = "02:00";
+
     if(!db.actualExpenses) db.actualExpenses = { sales: 0, ingredients: 0, delivery: 0, loanInterest: 0, loanPrincipal: 0, dynamicExpenses: [] };
     if(!db.monthlyActuals) db.monthlyActuals = {};
     if(!db.trash) db.trash = [];
@@ -1415,6 +1428,16 @@
         document.getElementById('fixedAssignment').value = calculateAssignment(start, end);
     }
 
+    // ⭐ 당직 체크 시 설정된 기본 당직 운영시간 자동 적용
+    function toggleAddSchedNightDuty(checked) {
+        if (checked) {
+            const startSel = document.getElementById('addSchedStart');
+            const endSel = document.getElementById('addSchedEnd');
+            if (startSel && db.company.dutyStart) startSel.value = db.company.dutyStart;
+            if (endSel && db.company.dutyEnd) endSel.value = db.company.dutyEnd;
+        }
+    }
+
     function toggleDetailDaysLayout() {
         const isDetail = document.getElementById('enableDetailDays').checked;
         document.getElementById('bulkTimeContainer').style.display = isDetail ? 'none' : 'block';
@@ -1532,15 +1555,22 @@
         const fs = document.getElementById('fixedStart'); const fe = document.getElementById('fixedEnd');
         const fs2 = document.getElementById('fixedStart2'); const fe2 = document.getElementById('fixedEnd2');
         const as = document.getElementById('addSchedStart'); const ae = document.getElementById('addSchedEnd');
+        const ds = document.getElementById('defaultDutyStart'); const de = document.getElementById('defaultDutyEnd');
         
         if(fs && fs.options.length === 0) {
             timeOptions.forEach(t => { 
-                if(t!=="휴무") { fs.add(new Option(t, t)); fe.add(new Option(t, t)); as.add(new Option(t, t)); ae.add(new Option(t, t)); } 
+                if(t!=="휴무") { 
+                    fs.add(new Option(t, t)); fe.add(new Option(t, t)); 
+                    as.add(new Option(t, t)); ae.add(new Option(t, t)); 
+                    if(ds) ds.add(new Option(t, t)); if(de) de.add(new Option(t, t));
+                } 
                 fs2.add(new Option(t, t)); fe2.add(new Option(t, t));
             });
             fs.value = "10:00"; fe.value = "21:00"; 
             fs2.value = "휴무"; fe2.value = "휴무";
             as.value = "10:00"; ae.value = "21:00";
+            if(ds) ds.value = db.company.dutyStart || "22:00";
+            if(de) de.value = db.company.dutyEnd || "02:00";
         }
 
         const jd = document.getElementById('joinDate');
@@ -1553,6 +1583,8 @@
             const co = document.getElementById('compOwner'); if(co) co.value = db.company.owner || ""; 
             const cr = document.getElementById('compRegNo'); if(cr) cr.value = db.company.regNo || ""; 
             const cod = document.getElementById('compOpenDate'); if(cod) cod.value = db.company.openDate || ""; 
+            if(ds && db.company.dutyStart) ds.value = db.company.dutyStart;
+            if(de && db.company.dutyEnd) de.value = db.company.dutyEnd;
         }
         
         if(y && m) {
@@ -1600,7 +1632,9 @@
             if(!parsed.staff) parsed.staff = [];
             if(!parsed.schedule) parsed.schedule = {};
             if(!parsed.memos) parsed.memos = {};
-            if(!parsed.company) parsed.company = { name: "까몬 포항양덕점", owner: "홍길동", regNo: "530-12-34567", openDate: "" };
+            if(!parsed.company) parsed.company = { name: "까몬 포항양덕점", owner: "홍길동", regNo: "530-12-34567", openDate: "", dutyStart: "22:00", dutyEnd: "02:00" };
+            if(!parsed.company.dutyStart) parsed.company.dutyStart = "22:00";
+            if(!parsed.company.dutyEnd) parsed.company.dutyEnd = "02:00";
             if(!parsed.actualExpenses) parsed.actualExpenses = { sales: 0, ingredients: 0, delivery: 0, loanInterest: 0, loanPrincipal: 0, dynamicExpenses: [] };
             if(!parsed.monthlyActuals) parsed.monthlyActuals = {};
             if(!parsed.trash) parsed.trash = [];
@@ -1653,9 +1687,11 @@
             name: document.getElementById('compName').value, 
             owner: document.getElementById('compOwner').value, 
             regNo: document.getElementById('compRegNo').value,
-            openDate: document.getElementById('compOpenDate').value
+            openDate: document.getElementById('compOpenDate').value,
+            dutyStart: document.getElementById('defaultDutyStart').value,
+            dutyEnd: document.getElementById('defaultDutyEnd').value
         };
-        saveDB(); alert('🏢 사업자 매장 정보가 정상 저장되었습니다.');
+        saveDB(); alert('🏢 사업자 매장 정보 및 당직 기본 시간이 정상 저장되었습니다.');
     }
 
     function handlePositionChange() {
@@ -1757,7 +1793,9 @@
                     if(!db.staff) db.staff = [];
                     if(!db.schedule) db.schedule = {};
                     if(!db.memos) db.memos = {};
-                    if(!db.company) db.company = { name: "까몬 포항양덕점", owner: "홍길동", regNo: "530-12-34567", openDate: "" };
+                    if(!db.company) db.company = { name: "까몬 포항양덕점", owner: "홍길동", regNo: "530-12-34567", openDate: "", dutyStart: "22:00", dutyEnd: "02:00" };
+                    if(!db.company.dutyStart) db.company.dutyStart = "22:00";
+                    if(!db.company.dutyEnd) db.company.dutyEnd = "02:00";
                     if(!db.actualExpenses) db.actualExpenses = { sales: 0, ingredients: 0, delivery: 0, loanInterest: 0, loanPrincipal: 0, dynamicExpenses: [] };
                     if(!db.monthlyActuals) db.monthlyActuals = {};
                     if(!db.trash) db.trash = [];
@@ -2051,7 +2089,7 @@
                         if(record.start && record.start !== "휴무" && record.end !== "휴무") {
                             let sh = parseInt(record.start.split(':')[0]) + (record.start.split(':')[1]==='30'? 0.5:0);
                             let eh = parseInt(record.end.split(':')[0]) + (record.end.split(':')[1]==='30'? 0.5:0);
-                            if(eh < sh) eh += 24; // 야간/새벽 시간대 계산 보정
+                            if(eh < sh) eh += 24;
                             if(eh > sh) aHours += Math.max(0, (eh - sh) - parseFloat(record.breakTime || 0));
                         }
                         absentTotalHours += (aHours > 0 ? aHours : 8);
@@ -2060,13 +2098,13 @@
                     if(record && record.start && record.start !== "휴무" && record.end !== "휴무" && !record.absent) {
                         let sh = parseInt(record.start.split(':')[0]) + (record.start.split(':')[1]==='30'? 0.5:0); 
                         let eh = parseInt(record.end.split(':')[0]) + (record.end.split(':')[1]==='30'? 0.5:0);
-                        if(eh < sh) eh += 24; // 야간/새벽 시간대 계산 보정
+                        if(eh < sh) eh += 24;
                         if(eh > sh) { dayNetHours += Math.max(0, (eh - sh) - parseFloat(record.breakTime || 0)); hasWorkedToday = true; }
                     }
                     if(record && record.start2 && record.start2 !== "휴무" && record.end2 !== "휴무" && !record.absent) {
                         let sh2 = parseInt(record.start2.split(':')[0]) + (record.start2.split(':')[1]==='30'? 0.5:0); 
                         let eh2 = parseInt(record.end2.split(':')[0]) + (record.end2.split(':')[1]==='30'? 0.5:0);
-                        if(eh2 < sh2) eh2 += 24; // 야간/새벽 시간대 계산 보정
+                        if(eh2 < sh2) eh2 += 24;
                         if(eh2 > sh2) { dayNetHours += Math.max(0, (eh2 - sh2) - parseFloat(record.breakTime2 || 0)); hasWorkedToday = true; }
                     }
 
@@ -2463,7 +2501,7 @@
                         if (info.nightDuty === true) {
                             hasDuty = true;
                             nameBadge.className = 'staff-name-badge badge-duty';
-                            nameBadge.innerText = `🛡️ ${stName} (당직)`;
+                            nameBadge.innerText = `🛡️ ${stName} (${info.start}~${info.end})`;
                         } else {
                             if(assignStr === '점심') nameBadge.classList.add('badge-lunch'); 
                             else if(assignStr === '저녁') nameBadge.classList.add('badge-dinner'); 
@@ -2630,7 +2668,20 @@
 
     function setWorkTime(name, type, val) { if(db.schedule[selectedDate][name]) { db.schedule[selectedDate][name][type] = val; db.schedule[selectedDate][name].userCustom = true; db.schedule[selectedDate][name].assignment = calculateAssignment(db.schedule[selectedDate][name].start, db.schedule[selectedDate][name].end); saveDB(); renderCalendar(); renderScheduleInputs(); renderStaff(); } }
     function setUrgent(name, checked) { if(db.schedule[selectedDate][name]) { db.schedule[selectedDate][name].urgent = checked; db.schedule[selectedDate][name].userCustom = true; saveDB(); renderCalendar(); renderScheduleInputs(); renderStaff(); } }
-    function setNightDuty(name, checked) { if(db.schedule[selectedDate][name]) { db.schedule[selectedDate][name].nightDuty = checked; db.schedule[selectedDate][name].userCustom = true; saveDB(); renderCalendar(); renderScheduleInputs(); renderStaff(); } }
+    function setNightDuty(name, checked) { 
+        if(db.schedule[selectedDate][name]) { 
+            db.schedule[selectedDate][name].nightDuty = checked; 
+            if(checked && db.company.dutyStart && db.company.dutyEnd) {
+                db.schedule[selectedDate][name].start = db.company.dutyStart;
+                db.schedule[selectedDate][name].end = db.company.dutyEnd;
+            }
+            db.schedule[selectedDate][name].userCustom = true; 
+            saveDB(); 
+            renderCalendar(); 
+            renderScheduleInputs(); 
+            renderStaff(); 
+        } 
+    }
     function setAbsent(name, checked) { 
         if(db.schedule[selectedDate][name]) { 
             db.schedule[selectedDate][name].absent = checked; 
@@ -2665,7 +2716,7 @@
                     return;
                 }
                 if(info && info.start && info.start !== '휴무') {
-                    hasStaff = true; text += ` ▪️ [${(db.staff.find(s=>s.name===stName)||{}).position||'알바'}] ${stName} (${calculateAssignment(info.start, info.end)}): ${info.start}~${info.end}${info.nightDuty?' [🛡️당직]':''}${info.urgent?' [추가]':''}\n`; 
+                    hasStaff = true; text += ` ▪️ [${(db.staff.find(s=>s.name===stName)||{}).position||'알바'}] ${stName} (${calculateAssignment(info.start, info.end)}): ${info.start}~${info.end}${info.nightDuty?` [🛡️당직(${info.start}~${info.end})]`:''}${info.urgent?' [추가]':''}\n`; 
                 }
                 if(info && info.start2 && info.start2 !== '휴무') {
                     text += `    ↳ (더블): ${info.start2}~${info.end2}\n`;
