@@ -584,7 +584,6 @@
                 </div>
             </div>
             
-            <!-- ⭐ 당직 기본 운영 시간 설정 추가 -->
             <div style="margin-top: 8px; background: #f3e8ff; padding: 10px; border-radius: 8px; border: 1px dashed #d8b4fe;">
                 <span style="font-size: 11px; font-weight: 700; color: #7c3aed; display: block; margin-bottom: 4px;">⚙️ 당직 기본 운영 시간 설정 (당직 체크 시 자동 적용될 기본 시간)</span>
                 <div style="display:flex; gap:6px; align-items:center;">
@@ -1428,7 +1427,6 @@
         document.getElementById('fixedAssignment').value = calculateAssignment(start, end);
     }
 
-    // ⭐ 당직 체크 시 설정된 기본 당직 운영시간 자동 적용
     function toggleAddSchedNightDuty(checked) {
         if (checked) {
             const startSel = document.getElementById('addSchedStart');
@@ -1871,6 +1869,7 @@
         else workingStaff.forEach(s => { select.add(new Option((s.position ? `[${s.position}] ` : '') + s.name, s.name)); });
     }
 
+    // ⭐ 문자열 날짜 직접 비교로 시차 버그 완전 제거
     function getStaffConfigForDate(staffObj, targetDateStr) {
         if (!staffObj.scheduleHistory || staffObj.scheduleHistory.length === 0) {
             return { 
@@ -1902,12 +1901,12 @@
             };
         }
 
-        let targetTime = new Date(targetDateStr + "T00:00:00").getTime();
-        let applicableConfigs = staffObj.scheduleHistory.filter(h => new Date(h.startDate + "T00:00:00").getTime() <= targetTime);
+        let applicableConfigs = staffObj.scheduleHistory.filter(h => (h.startDate || "2000-01-01") <= targetDateStr);
         let activeConfig = null;
 
         if (applicableConfigs.length > 0) {
-            activeConfig = applicableConfigs.sort((a, b) => new Date(b.startDate + "T00:00:00").getTime() - new Date(a.startDate + "T00:00:00").getTime())[0];
+            applicableConfigs.sort((a, b) => (b.startDate || "2000-01-01").localeCompare(a.startDate || "2000-01-01"));
+            activeConfig = applicableConfigs[0];
         } else {
             activeConfig = staffObj.scheduleHistory[0];
         }
@@ -2752,76 +2751,82 @@
         const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })); link.setAttribute("download", 'camon_erp_master_backup.csv'); document.body.appendChild(link); link.click(); document.body.removeChild(link);
     }
 
+    // ⭐ 직원 수정 시 가장 최신 이력값을 정확히 폼에 불러오도록 개선
     function startEditStaff(idx) {
         currentEditIdx = idx; const s = db.staff[idx];
         document.getElementById('editingIdx').style.display = 'block'; document.getElementById('historyDateGroup').style.display = 'block';
         document.getElementById('btnCancelEdit').style.display = 'inline-flex'; document.getElementById('btnSaveStaff').innerText = '정보 수정 저장';
         document.getElementById('staffFormTitle').innerText = `📝 ${s.name} 직원 정보 수정 중`;
         
+        const latestConfig = (s.scheduleHistory && s.scheduleHistory.length > 0) 
+            ? [...s.scheduleHistory].sort((a, b) => (b.startDate || "2000-01-01").localeCompare(a.startDate || "2000-01-01"))[0]
+            : s;
+
         document.getElementById('staffName').value = s.name; document.getElementById('staffBirth').value = s.birth || ""; document.getElementById('staffPhone').value = s.phone || "";
-        document.getElementById('staffPosition').value = s.position || "알바생"; document.getElementById('payType').value = s.payType; togglePlaceholder();
-        document.getElementById('payAmount').value = formatNumber(s.amount); 
-        document.getElementById('overtimeHourlyPay').value = formatNumber(s.overtimeHourlyPay || 10030);
+        document.getElementById('staffPosition').value = s.position || "알바생"; 
+        document.getElementById('payType').value = latestConfig.payType || s.payType; 
+        togglePlaceholder();
+        document.getElementById('payAmount').value = formatNumber(latestConfig.amount !== undefined ? latestConfig.amount : s.amount); 
+        document.getElementById('overtimeHourlyPay').value = formatNumber(latestConfig.overtimeHourlyPay || s.overtimeHourlyPay || 10030);
         
         const drInp = document.getElementById('staffDailyRate');
-        if(drInp) drInp.value = formatNumber(s.dailyRate || 100000);
+        if(drInp) drInp.value = formatNumber(latestConfig.dailyRate || s.dailyRate || 100000);
         const admInp = document.getElementById('absentDeductMethod');
-        if(admInp) admInp.value = s.absentDeductMethod || 'daily_fixed';
+        if(admInp) admInp.value = latestConfig.absentDeductMethod || s.absentDeductMethod || 'daily_fixed';
 
         document.getElementById('joinDate').value = s.joinDate; document.getElementById('workStatus').value = s.status; document.getElementById('quitDate').value = s.quitDate;
         document.getElementById('staffBank').value = s.bank || ""; onBankChange(); document.getElementById('staffAccount').value = s.account || ""; document.getElementById('staffPayDay').value = s.payDay || "매월 10일";
         
         toggleQuitDateInput(s.status, 'quitDateContainer'); 
         
-        const baseDateStr = new Date().toISOString().substring(0, 10);
+        const baseDateStr = (latestConfig.startDate && latestConfig.startDate !== "2000-01-01") ? latestConfig.startDate : new Date().toISOString().substring(0, 10);
         document.getElementById('historyBaseDate').value = baseDateStr;
-        const currentConfig = getStaffConfigForDate(s, baseDateStr);
         
-        document.getElementById('fixedNightDuty').checked = (currentConfig.fixedNightDuty === true);
-        document.getElementById('checkWeekly').checked = (currentConfig.weekly === true || currentConfig.weekly === "true");
-        document.getElementById('checkWeeklyCap').checked = (currentConfig.weeklyCap !== false && currentConfig.weeklyCap !== "false"); 
-        document.getElementById('checkTax33').checked = (currentConfig.tax33 === true || currentConfig.tax33 === "true"); 
+        document.getElementById('fixedNightDuty').checked = (latestConfig.fixedNightDuty === true);
+        document.getElementById('checkWeekly').checked = (latestConfig.weekly === true || latestConfig.weekly === "true");
+        document.getElementById('checkWeeklyCap').checked = (latestConfig.weeklyCap !== false && latestConfig.weeklyCap !== "false"); 
+        document.getElementById('checkTax33').checked = (latestConfig.tax33 === true || latestConfig.tax33 === "true"); 
         
         let checkFourIns = document.getElementById('checkFourIns');
-        checkFourIns.checked = (currentConfig.fourIns === true || currentConfig.fourIns === "true");
+        checkFourIns.checked = (latestConfig.fourIns === true || latestConfig.fourIns === "true");
         
         let repSalInput = document.getElementById('reportedSalary');
         if (checkFourIns.checked) {
             repSalInput.style.display = 'block';
-            repSalInput.value = currentConfig.reportedSalary && currentConfig.reportedSalary > 0 ? formatNumber(currentConfig.reportedSalary) : '';
+            repSalInput.value = latestConfig.reportedSalary && latestConfig.reportedSalary > 0 ? formatNumber(latestConfig.reportedSalary) : '';
         } else {
             repSalInput.style.display = 'none';
             repSalInput.value = '';
         }
 
-        document.getElementById('checkIncomeTax').checked = (currentConfig.incomeTax === true || currentConfig.incomeTax === "true");
-        document.getElementById('dependentsCount').value = currentConfig.dependents || 1;
-        document.getElementById('checkLocalTax').checked = (currentConfig.localTax !== false && currentConfig.localTax !== "false");
+        document.getElementById('checkIncomeTax').checked = (latestConfig.incomeTax === true || latestConfig.incomeTax === "true");
+        document.getElementById('dependentsCount').value = latestConfig.dependents || 1;
+        document.getElementById('checkLocalTax').checked = (latestConfig.localTax !== false && latestConfig.localTax !== "false");
         toggleIncomeTaxOptions();
         
-        document.getElementById('extraAllowance').value = formatNumber(currentConfig.extraAllowance || 0);
-        document.getElementById('extraDeduction').value = formatNumber(currentConfig.extraDeduction || 0);
+        document.getElementById('extraAllowance').value = formatNumber(latestConfig.extraAllowance || 0);
+        document.getElementById('extraDeduction').value = formatNumber(latestConfig.extraDeduction || 0);
 
-        setSelectedDays(currentConfig.fixedDays || []);
+        setSelectedDays(latestConfig.fixedDays || []);
         
-        if (currentConfig.customDayTimes && Object.keys(currentConfig.customDayTimes).length > 0) {
+        if (latestConfig.customDayTimes && Object.keys(latestConfig.customDayTimes).length > 0) {
             document.getElementById('enableDetailDays').checked = true;
             toggleDetailDaysLayout();
         } else {
             document.getElementById('enableDetailDays').checked = false;
             toggleDetailDaysLayout();
-            if(currentConfig.fixedStart) document.getElementById('fixedStart').value = currentConfig.fixedStart;
-            if(currentConfig.fixedEnd) document.getElementById('fixedEnd').value = currentConfig.fixedEnd;
-            if(currentConfig.fixedBreak) document.getElementById('fixedBreak').value = currentConfig.fixedBreak;
+            if(latestConfig.fixedStart) document.getElementById('fixedStart').value = latestConfig.fixedStart;
+            if(latestConfig.fixedEnd) document.getElementById('fixedEnd').value = latestConfig.fixedEnd;
+            if(latestConfig.fixedBreak) document.getElementById('fixedBreak').value = latestConfig.fixedBreak;
             
-            if(currentConfig.fixedStart2) document.getElementById('fixedStart2').value = currentConfig.fixedStart2;
+            if(latestConfig.fixedStart2) document.getElementById('fixedStart2').value = latestConfig.fixedStart2;
             else document.getElementById('fixedStart2').value = "휴무";
-            if(currentConfig.fixedEnd2) document.getElementById('fixedEnd2').value = currentConfig.fixedEnd2;
+            if(latestConfig.fixedEnd2) document.getElementById('fixedEnd2').value = latestConfig.fixedEnd2;
             else document.getElementById('fixedEnd2').value = "휴무";
-            if(currentConfig.fixedBreak2) document.getElementById('fixedBreak2').value = currentConfig.fixedBreak2;
+            if(latestConfig.fixedBreak2) document.getElementById('fixedBreak2').value = latestConfig.fixedBreak2;
             else document.getElementById('fixedBreak2').value = "0";
 
-            document.getElementById('fixedAssignment').value = calculateAssignment(currentConfig.fixedStart || "10:00", currentConfig.fixedEnd || "21:00");
+            document.getElementById('fixedAssignment').value = calculateAssignment(latestConfig.fixedStart || "10:00", latestConfig.fixedEnd || "21:00");
         }
 
         document.getElementById('staffFormTitle').scrollIntoView({ behavior: 'smooth' }); renderStaff();
@@ -2859,6 +2864,7 @@
         setSelectedDays([]); renderStaff();
     }
 
+    // ⭐ 기준일(historyBaseDate) 이후의 미래 이력들도 4대보험/급여 설정이 일관되게 반영되도록 수정
     function saveStaffSubmit() {
         const name = document.getElementById('staffName').value.trim(); const birth = document.getElementById('staffBirth').value.trim(); const phone = document.getElementById('staffPhone').value.trim() || "-";
         const position = document.getElementById('staffPosition').value; const payType = document.getElementById('payType').value;
@@ -2949,9 +2955,23 @@
             const baseDate = document.getElementById('historyBaseDate').value; if(!baseDate) return alert('수정 사항 반영 기준일자를 입력해 주세요.');
             const sameDateIdx = historyArr.findIndex(h => h.startDate === baseDate);
             
-            if(sameDateIdx > -1) { historyArr[sameDateIdx] = Object.assign({ startDate: baseDate }, newConfig); } 
-            else { historyArr.push(Object.assign({ startDate: baseDate }, newConfig)); historyArr.sort((a,b) => new Date(a.startDate + "T00:00:00").getTime() - new Date(b.startDate + "T00:00:00").getTime()); }
-        } else { historyArr.push(Object.assign({ startDate: "2000-01-01" }, newConfig)); }
+            if(sameDateIdx > -1) { 
+                historyArr[sameDateIdx] = Object.assign({ startDate: baseDate }, newConfig); 
+            } else { 
+                historyArr.push(Object.assign({ startDate: baseDate }, newConfig)); 
+            }
+            
+            // 기준일 이후에 생성된 이력들도 현재 수정된 설정(4대보험, 보수월액, 시급 등)을 일관되게 유지하도록 동기화
+            historyArr.forEach(h => {
+                if (h.startDate > baseDate) {
+                    Object.assign(h, newConfig);
+                }
+            });
+
+            historyArr.sort((a,b) => (a.startDate || "2000-01-01").localeCompare(b.startDate || "2000-01-01"));
+        } else { 
+            historyArr.push(Object.assign({ startDate: "2000-01-01" }, newConfig)); 
+        }
 
         const staffData = { 
             name, birth, phone, position, payType, amount, overtimeHourlyPay, dailyRate, absentDeductMethod, reportedSalary, joinDate, status, quitDate, payDay, 
@@ -2968,7 +2988,7 @@
 
         Object.keys(db.schedule).forEach(dStr => { if(db.schedule[dStr][name] && !db.schedule[dStr][name].userCustom) delete db.schedule[dStr][name]; });
         syncFixedScheduleToCalendar(staffData); currentEditIdx = null; cancelEdit(); saveDB(); updateStaffDropdowns(); renderCalendarFilters(); renderCalendar();
-        alert('직원 급여 정보 및 휴무 차감 기준 설정이 정상적으로 저장되었습니다.');
+        alert('직원 급여 정보 및 4대보험·공단신고 설정이 정상적으로 저장되었습니다.');
     }
 
     function deleteStaff(idx) {
@@ -3534,4 +3554,3 @@
 </script>
 </body>
 </html>
-
